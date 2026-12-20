@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>개인정보처리방침 — 신분증 사본 키트 (DocScanKit)</title>
+<style>
+  body { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; color: #0F172A; line-height: 1.7; }
+  h1 { font-size: 24px; border-bottom: 2px solid #2563EB; padding-bottom: 10px; }
+  h2 { font-size: 18px; margin-top: 28px; color: #1E40AF; }
+  .badge { display: inline-block; background: #ECFDF5; color: #059669; font-weight: 700; padding: 4px 10px; border-radius: 999px; font-size: 13px; }
+</style>
+</head>
+<body>
+  <span class="badge">인터넷 권한 없음 · 서버 전송 없음</span>
+  <h1>개인정보처리방침 (신분증 사본 키트 / DocScanKit)</h1>
+  <p>시행일: 2026년 12월 20일</p>
+
+  <h2>1. 개인정보의 수집 및 전송 여부</h2>
+  <p><strong>신분증 사본 키트(이하 "앱")는 사용자의 개인정보, 신분증 이미지, OCR 인식 텍스트, 서명/도장 이미지를 외부 서버로 수집하거나 전송하지 않습니다.</strong> 앱 매니페스트에서 <code>INTERNET</code> 및 <code>ACCESS_NETWORK_STATE</code> 권한을 제거하여 네트워크 통신 자체가 불가능하도록 설계되었습니다.</p>
+
+  <h2>2. 기기 내 처리 및 임시 파일 관리</h2>
+  <ul>
+    <li>카메라 문서 스캔(ML Kit Document Scanner), 한국어 텍스트 인식(ML Kit), 가림 영역 픽셀 덮어쓰기, A4 PDF/JPG 변환은 모두 사용자 기기 내부에서만 실행됩니다.</li>
+    <li>작업 중인 이미지는 앱 전용 캐시(<code>cacheDir</code>)에만 임시 보관되며, 사용자가 "원본 즉시 삭제"를 누르거나 앱 캐시를 비우면 즉시 영구 삭제됩니다.</li>
+    <li>내보낸 파일의 EXIF 메타데이터는 저장 시 제거되며, <code>FLAG_SECURE</code> 적용으로 타 앱의 화면 캡처 및 최근 앱 미리보기를 차단합니다.</li>
+  </ul>
+
+  <h2>3. 제3자 제공 및 분석 도구</h2>
+  <p>본 앱은 광고 SDK 및 외부 분석 도구(Firebase, Sentry 등)를 포함하지 않습니다. 단, 유료 평생 이용권 결제(<code>docscankit_lifetime_unlock</code>)는 Google Play 결제 시스템을 통해 처리됩니다.</p>
+
+  <h2>4. 문의처</h2>
+  <p>개인정보 보호 관련 문의는 Google Play 스토어 개발자 연락처 이메일로 접수해 주시기 바랍니다.</p>
+</body>
+</html>

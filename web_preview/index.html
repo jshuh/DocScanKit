@@ -277,7 +277,7 @@
   <!-- STEP 3 -->
   <div class="content" id="step3" style="display:none">
     <div class="a4-card" id="targetA4Preview">
-      <strong style="font-size:13px">A4 실제 크기 배치 미리보기 (85.6 × 54 mm)</strong>
+      <strong style="font-size:13px" id="a4PreviewTitle">A4 실제 크기 배치 미리보기 (85.6 × 54 mm)</strong>
       <div class="a4-sheet" id="a4Sheet">
         <div class="a4-id" id="a4FrontBox">앞면 (가림 완료)</div>
         <div class="a4-id" id="a4BackBox">뒷면</div>
@@ -456,6 +456,10 @@ function selectDocType(btn, name) {
   document.getElementById('mockNumber').innerText =
     name === '통장 사본' ? '110-123-456789' : '900101 - 1234567';
   const isCopy = (name === '주민등록등본');
+  const isDocRatio = (name === '주민등록등본' || name === '통장 사본');
+  document.getElementById('a4PreviewTitle').innerText = isDocRatio
+    ? `A4 비율 유지 배치 미리보기 (${name})`
+    : 'A4 실제 크기 배치 미리보기 (85.6 × 54 mm)';
   document.getElementById('pdfDemoBtn').style.display = isCopy ? 'block' : 'none';
   const frontBox = document.getElementById('a4FrontBox');
   const backBox = document.getElementById('a4BackBox');
