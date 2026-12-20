@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DocScanKit — 신분증 사본 키트</title>
+<style>
+  :root {
+    --blue: #2563EB;
+    --blue-dark: #1E40AF;
+    --blue-soft: #EFF6FF;
+    --dark: #0F172A;
+    --text2: #475569;
+    --muted: #94A3B8;
+    --green: #059669;
+    --green-bg: #ECFDF5;
+    --amber: #D97706;
+    --amber-bg: #FFFBEB;
+    --orange: #F97316;
+    --bg: #F1F5F9;
+    --border: #E2E8F0;
+  }
+  * { box-sizing: border-box; font-family: 'Pretendard', 'Malgun Gothic', sans-serif; }
+  body {
+    margin: 0; background: radial-gradient(circle at top, #1E293B 0%, #0F172A 100%);
+    display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px;
+  }
+  .phone {
+    position: relative;
+    width: 400px; height: 820px; background: var(--bg); border-radius: 36px;
+    border: 9px solid #020617; overflow: hidden;
+    box-shadow: 0 30px 70px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.08);
+    display: flex; flex-direction: column;
+  }
+  .header {
+    background: #fff; padding: 14px 16px 12px;
+    box-shadow: 0 2px 10px rgba(15,23,42,0.06); z-index: 5;
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand-icon {
+    width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--blue), var(--blue-dark));
+    display: flex; align-items: center; justify-content: center; color: #fff; font-size: 15px;
+    box-shadow: 0 4px 10px rgba(37,99,235,0.28);
+  }
+  .brand-title { font-weight: 800; font-size: 15px; color: var(--dark); line-height: 1.2; white-space: nowrap; }
+  .brand-sub { font-size: 10px; color: var(--green); font-weight: 700; white-space: nowrap; }
+  .header-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .guide-btn {
+    border: none; border-radius: 999px; padding: 5px 8px; font-size: 10.5px; font-weight: 800;
+    cursor: pointer; background: var(--blue-soft); color: var(--blue); transition: all 0.2s; white-space: nowrap;
+  }
+  .guide-btn.active { background: var(--orange); color: #fff; box-shadow: 0 2px 8px rgba(249,115,22,0.4); }
+  .badge {
+    background: var(--blue-soft); color: var(--blue); white-space: nowrap;
+    font-size: 10.5px; font-weight: 800; padding: 5px 8px; border-radius: 999px;
+  }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .step-pill {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 7px 6px; border-radius: 10px; font-size: 12px; font-weight: 700;
+    background: #F1F5F9; color: var(--dark); border: 1px solid transparent; cursor: pointer;
+  }
+  .step-pill.active { background: var(--blue); color: #fff; box-shadow: 0 3px 10px rgba(37,99,235,0.28); }
+  .step-pill.done { background: var(--green-bg); color: var(--green); border-color: rgba(5,150,105,0.3); }
+  .step-num {
+    width: 18px; height: 18px; border-radius: 50%; font-size: 10px; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #E2E8F0; color: var(--text2);
+  }
+  .step-pill.active .step-num { background: rgba(255,255,255,0.25); color: #fff; }
+  .step-pill.done .step-num { background: var(--green); color: #fff; }
+
+  .content { padding: 14px 16px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .trust-box {
+    background: var(--green-bg); border: 1px solid rgba(5,150,105,0.25);
+    border-radius: 14px; padding: 12px 14px; color: #065F46; font-size: 11.5px; line-height: 1.45;
+  }
+  .trust-box strong { display: block; color: var(--green); font-size: 13px; margin-bottom: 2px; }
+  .sec-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px; display: flex; flex-direction: column; gap: 8px;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.03);
+  }
+  .sec-title { font-weight: 800; font-size: 13.5px; color: var(--dark); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border);
+    background: #fff; font-size: 11.5px; font-weight: 600; cursor: pointer; color: #334155;
+  }
+  .chip.selected { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); font-weight: 700; }
+
+  .sticky-footer {
+    background: #fff; padding: 12px 16px; border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 16px rgba(15,23,42,0.05); display: flex; flex-direction: column; gap: 8px; z-index: 4;
+  }
+  .btn-primary {
+    width: 100%; padding: 14px; border-radius: 12px; border: none;
+    background: linear-gradient(135deg, var(--blue), var(--blue-dark));
+    color: #fff; font-size: 15px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(37,99,235,0.28);
+  }
+  .btn-green { background: linear-gradient(135deg, #10B981, #059669); box-shadow: 0 4px 14px rgba(5,150,105,0.28); }
+  .btn-outline {
+    width: 100%; padding: 11px; border-radius: 12px; border: 1.5px solid var(--blue);
+    background: #fff; color: var(--blue); font-size: 13.5px; font-weight: 700; cursor: pointer;
+  }
+  .btn-subtle {
+    width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: #fff; color: var(--text2); font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+
+  .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .slot-card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 11px; }
+  .slot-thumb {
+    aspect-ratio: 1.585; background: var(--bg); border-radius: 8px; margin-top: 8px;
+    display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); font-weight: 600;
+  }
+
+  .canvas-wrap {
+    position: relative; width: 100%; aspect-ratio: 1.585; background: #E2E8F0;
+    border-radius: 14px; overflow: hidden; border: 1px solid var(--border); user-select: none;
+  }
+  .id-mock {
+    width: 100%; height: 100%; background: linear-gradient(135deg, #FFFFFF 0%, #DBEAFE 100%);
+    padding: 16px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .mask-rect {
+    position: absolute; background: rgba(17,24,39,0.96); border: 2px solid #10B981;
+    border-radius: 4px; cursor: pointer;
+  }
+  .mask-rect.selected { border-color: #38BDF8; box-shadow: 0 0 0 2px rgba(56,189,248,0.45); }
+
+  .a4-card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 13px; text-align: center; }
+  .a4-sheet {
+    width: 160px; aspect-ratio: 595 / 842; margin: 10px auto 6px; background: #fff;
+    border: 1px solid #CBD5E1; position: relative; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; overflow: hidden;
+    box-shadow: 0 4px 12px rgba(15,23,42,0.08);
+  }
+  .a4-sheet.fax { filter: grayscale(100%) contrast(185%); }
+  .a4-id {
+    width: 44%; aspect-ratio: 1.585; border: 1px dashed #64748B; background: #E2E8F0;
+    font-size: 7.5px; font-weight: 700; color: #334155; display: flex; align-items: center; justify-content: center;
+    white-space: nowrap; padding: 0 2px;
+  }
+  .a4-wm {
+    position: absolute; transform: rotate(-22deg); font-size: 7px; font-weight: 800;
+    color: rgba(30,64,175,0.45); pointer-events: none; text-align: center;
+    width: 92%; left: 4%; line-height: 1.25; word-break: keep-all;
+  }
+  input[type="text"] {
+    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 13px;
+  }
+  .warn-box { background: var(--amber-bg); border: 1px solid rgba(217,119,6,0.35); border-radius: 10px; padding: 10px; font-size: 12px; color: #92400E; }
+  .toast { background: #1E293B; color: #fff; padding: 10px 12px; border-radius: 10px; font-size: 12px; display: none; }
+
+  /* Interactive SVG Coachmark Overlay */
+  .coach-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 30;
+  }
+  @keyframes pulseRing {
+    0% { stroke-opacity: 0.95; stroke-width: 3; }
+    50% { stroke-opacity: 0.35; stroke-width: 6; }
+    100% { stroke-opacity: 0.95; stroke-width: 3; }
+  }
+  .pulse-ring { animation: pulseRing 1.3s ease-in-out infinite; }
+  .coach-card {
+    position: absolute; left: 14px; right: 14px; z-index: 35;
+    background: #0F172A; color: #fff; border: 1.5px solid var(--orange);
+    border-radius: 14px; padding: 12px 14px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+  }
+  .coach-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .coach-pill { background: var(--orange); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; }
+  .coach-title { font-size: 13px; font-weight: 800; flex: 1; }
+  .coach-body { font-size: 12px; color: #CBD5E1; line-height: 1.45; }
+  .coach-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+  .coach-actions button {
+    border: none; background: transparent; color: #CBD5E1; font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 8px;
+  }
+  .coach-actions button.next { color: var(--orange); }
+</style>
+</head>
+<body>
+<div class="phone" id="phoneFrame">
+  <div class="header">
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-icon">🛡️</div>
+        <div>
+          <div class="brand-title">신분증 사본 키트</div>
+          <div class="brand-sub">인터넷 권한 없음 · 100% 기기 내 처리</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="guide-btn active" id="guideToggleBtn" onclick="toggleGuide()">? 사용법</button>
+        <div class="badge">무료 3회</div>
+      </div>
+    </div>
+    <div class="steps">
+      <button class="step-pill active" id="tab1" onclick="goStep(1)"><span class="step-num">1</span>촬영</button>
+      <button class="step-pill" id="tab2" onclick="goStep(2)"><span class="step-num">2</span>가림 확인</button>
+      <button class="step-pill" id="tab3" onclick="goStep(3)"><span class="step-num">3</span>A4·전송</button>
+    </div>
+  </div>
+
+  <!-- STEP 1 -->
+  <div class="content" id="step1">
+    <div class="trust-box">
+      <strong>로그인 없음 · 서버 전송 없음 · 화면 캡처 차단</strong>
+      모든 인식·가림·PDF 변환은 휴대폰 안에서만 처리되며 공유 후 즉시 삭제할 수 있습니다.
+    </div>
+
+    <div class="sec-card" id="targetDocTypes">
+      <div class="sec-title">1) 문서 · 신분증 종류</div>
+      <div class="chips" id="docTypes">
+        <button class="chip selected" onclick="selectDocType(this, '주민등록증')">주민등록증 (85.6×54mm)</button>
+        <button class="chip" onclick="selectDocType(this, '운전면허증')">운전면허증 (85.6×54mm)</button>
+        <button class="chip" onclick="selectDocType(this, '통장 사본')">통장 사본 (계좌번호 가림)</button>
+        <button class="chip" onclick="selectDocType(this, '주민등록등본')">주민등록등본 (PDF·이미지)</button>
+      </div>
+    </div>
+
+    <div class="sec-card" id="targetPresets">
+      <div class="sec-title">2) 제출처 원터치 프리셋 (선택)</div>
+      <div class="chips" id="presets">
+        <button class="chip" onclick="applyPreset(this, '취업 서류 제출용', '1MB 이하', false)">취업용 · 1MB 이하</button>
+        <button class="chip" onclick="applyPreset(this, '임대차 계약용', '1MB 이하', false)">임대차용 · 1MB 이하</button>
+        <button class="chip" onclick="applyPreset(this, '대출 심사용', '300KB 이하', false)">대출용 · 300KB 이하</button>
+        <button class="chip" onclick="applyPreset(this, '통신 가입용', '300KB 이하', false)">통신용 · 300KB 이하</button>
+        <button class="chip" onclick="applyPreset(this, '팩스 서류 제출용', '1MB 이하', true)">팩스용 · 흑백 고대비</button>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="targetScanBtn" onclick="goStep(2)">📷 앞면 · 뒷면 한 번에 스캔하기</button>
+    <button class="btn-outline" id="pdfDemoBtn" style="display:none" onclick="goStep(2)">📄 주민등록등본 PDF 불러오기 (자동 가림 시연)</button>
+
+    <div class="slots">
+      <div class="slot-card">
+        <strong style="font-size:13px">앞면 (필수)</strong>
+        <div class="slot-thumb">미촬영</div>
+      </div>
+      <div class="slot-card">
+        <strong style="font-size:13px">뒷면 (선택)</strong>
+        <div class="slot-thumb">미촬영</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="content" id="step2" style="display:none">
+    <div class="warn-box">
+      ⚠️ OCR 자동 감지와 카드 규격(85.6×54mm) 영역을 교차 확인했습니다. 드래그로 추가하거나 박스를 탭해 삭제할 수 있습니다.
+    </div>
+    <div class="canvas-wrap" id="targetMaskCanvas">
+      <div class="id-mock">
+        <div style="font-weight:800;font-size:15px;color:#0F172A" id="mockTitle">주민등록증</div>
+        <div style="font-size:13px;color:#1E293B">홍길동 (洪吉童)</div>
+        <div style="font-size:14px;font-weight:700;letter-spacing:1px;color:#0F172A" id="mockNumber">900101 - 1234567</div>
+        <div style="font-size:11px;color:#475569">서울특별시 강남구 테헤란로</div>
+      </div>
+      <!-- 뒷자리 1234567 위에 정확히 위치 -->
+      <div class="mask-rect" id="autoMask" style="left:26%;top:53%;width:24%;height:14%;" onclick="selectMask(this)"></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn-subtle" onclick="resetMask()">↻ 자동 가림 초기화</button>
+      <button class="btn-subtle" onclick="deleteSelectedMask()">🗑 선택 영역 삭제</button>
+    </div>
+  </div>
+  <div class="sticky-footer" id="footer2" style="display:none">
+    <button class="btn-primary btn-green" id="targetNextExport" onclick="goStep(3)">다음: A4 실제 크기 배치 및 전송 →</button>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="content" id="step3" style="display:none">
+    <div class="a4-card" id="targetA4Preview">
+      <strong style="font-size:13px">A4 실제 크기 배치 미리보기 (85.6 × 54 mm)</strong>
+      <div class="a4-sheet" id="a4Sheet">
+        <div class="a4-id" id="a4FrontBox">앞면 (가림 완료)</div>
+        <div class="a4-id" id="a4BackBox">뒷면</div>
+        <div class="a4-wm" id="wmPreview">○○회사 인사팀 제출용 · 본인 확인 · 2026.12.20</div>
+        <div id="a4StampPreview" style="display:none;position:absolute;right:12px;bottom:14px;border:1.5px solid #DC2626;color:#DC2626;font-size:7px;font-weight:800;padding:2px 4px;border-radius:3px;">홍길동</div>
+        <img id="a4SigPreview" style="display:none;position:absolute;right:10px;bottom:26px;width:44px;height:20px;object-fit:contain;" />
+      </div>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-title">제출처 · 날짜 워터마크</div>
+      <input type="text" id="recipientInput" placeholder="제출처 (예: ○○회사 인사팀)" value="○○회사 인사팀" oninput="updateWm()" />
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-title">전자도장 · 손글씨 서명 합성</div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input type="text" id="stampInput" placeholder="도장 이름 (최대 3자)" value="" maxlength="3" oninput="updateStamp()" style="flex:1" />
+        <button class="chip" onclick="toggleSigPad()">✍️ 서명 그리기</button>
+      </div>
+      <div id="sigPadWrap" style="display:none;flex-direction:column;gap:6px;margin-top:4px">
+        <canvas id="sigCanvas" width="320" height="110" style="width:100%;height:110px;border:1px solid var(--border);border-radius:8px;background:#fff;touch-action:none;"></canvas>
+        <div style="display:flex;gap:6px">
+          <button class="btn-subtle" onclick="clearSig()">지우기</button>
+          <button class="btn-subtle" onclick="applySig()">서명 적용</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-title">용량 · 색상 모드</div>
+      <div class="chips" id="sizeChips">
+        <button class="chip" onclick="selectChip('sizeChips', this)">300KB 이하</button>
+        <button class="chip selected" onclick="selectChip('sizeChips', this)">1MB 이하</button>
+        <button class="chip" onclick="selectChip('sizeChips', this)">원본 화질</button>
+      </div>
+      <div class="chips" id="colorChips">
+        <button class="chip selected" onclick="setFaxMode(false)">컬러 (일반 제출)</button>
+        <button class="chip" onclick="setFaxMode(true)">팩스용 흑백 (고대비)</button>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+  <div class="sticky-footer" id="footer3" style="display:none">
+    <button class="btn-primary" id="targetShareBtn" onclick="showToast('A4 PDF (248 KB · EXIF 제거됨) 카톡·메일 공유 시트 호출')">📤 카톡 · 메일로 바로 보내기</button>
+    <button class="btn-outline" onclick="setFaxMode(true); showToast('팩스용 흑백 고대비 A4 PDF 생성 완료 → 모바일 팩스 앱 전달')">📠 팩스 앱으로 보내기 (흑백 고대비 PDF)</button>
+  </div>
+
+  <!-- SVG 화살표/원형 하이라이트 & 코치마크 오버레이 -->
+  <svg class="coach-svg" id="coachSvg"></svg>
+  <div class="coach-card" id="coachCard" style="bottom: 18px;">
+    <div class="coach-card-head">
+      <span class="coach-pill" id="coachPill">안내 1/4</span>
+      <span class="coach-title" id="coachTitle">문서 종류와 프리셋 선택</span>
+      <button onclick="toggleGuide()" style="border:none;background:transparent;color:#94A3B8;cursor:pointer;font-size:14px">✕</button>
+    </div>
+    <div class="coach-body" id="coachBody"></div>
+    <div class="coach-actions">
+      <button onclick="prevCoach()">← 이전</button>
+      <button class="next" onclick="nextCoach()" id="coachNextBtn">다음 안내 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentStep = 1;
+let guideOn = true;
+let coachIdx = 0;
+let selectedEl = null;
+let currentPurpose = '본인 확인';
+
+const coachSteps = [
+  { step: 1, target: 'targetDocTypes', pos: 'bottom', title: '1) 문서 · 신분증 종류 선택', body: '주민등록증·운전면허증·통장 사본 중 제출할 문서를 선택하세요.' },
+  { step: 1, target: 'targetScanBtn', pos: 'top', title: '2) 앞·뒷면 한 번에 스캔', body: '주황색 원으로 표시된 버튼을 누르면 카메라 스캐너가 앞·뒷면을 연속 촬영합니다.' },
+  { step: 2, target: 'targetMaskCanvas', pos: 'bottom', title: '3) 자동 가림 위치 확인 및 수정', body: 'OCR과 카드 규격으로 자동 가려진 영역을 확인하고, 손가락 드래그로 추가 가림을 그릴 수 있습니다.' },
+  { step: 3, target: 'targetShareBtn', pos: 'top', title: '4) 카톡·메일 또는 팩스 바로 전송', body: 'A4 실제 크기·워터마크·용량을 확인한 뒤 아래 버튼으로 바로 전송하세요.' }
+];
+
+function goStep(n) {
+  currentStep = n;
+  [1,2,3].forEach(i => {
+    document.getElementById('step'+i).style.display = (i===n) ? 'flex' : 'none';
+    const tab = document.getElementById('tab'+i);
+    tab.classList.toggle('active', i===n);
+    tab.classList.toggle('done', i < n);
+    tab.querySelector('.step-num').innerText = (i < n) ? '✓' : String(i);
+  });
+  document.getElementById('footer2').style.display = (n===2) ? 'flex' : 'none';
+  document.getElementById('footer3').style.display = (n===3) ? 'flex' : 'none';
+  if (guideOn) {
+    const matchIdx = coachSteps.findIndex(s => s.step === n);
+    if (matchIdx >= 0) coachIdx = matchIdx;
+    setTimeout(renderCoach, 40);
+  }
+}
+
+function toggleGuide() {
+  guideOn = !guideOn;
+  document.getElementById('guideToggleBtn').classList.toggle('active', guideOn);
+  document.getElementById('guideToggleBtn').innerText = guideOn ? '? 사용법' : '? 사용법';
+  document.getElementById('coachSvg').style.display = guideOn ? 'block' : 'none';
+  document.getElementById('coachCard').style.display = guideOn ? 'block' : 'none';
+  if (guideOn) renderCoach();
+}
+
+function nextCoach() {
+  if (coachIdx < coachSteps.length - 1) {
+    coachIdx++;
+    const targetStep = coachSteps[coachIdx].step;
+    if (targetStep !== currentStep) goStep(targetStep); else renderCoach();
+  } else {
+    toggleGuide();
+  }
+}
+
+function prevCoach() {
+  if (coachIdx > 0) {
+    coachIdx--;
+    const targetStep = coachSteps[coachIdx].step;
+    if (targetStep !== currentStep) goStep(targetStep); else renderCoach();
+  }
+}
+
+function renderCoach() {
+  const svg = document.getElementById('coachSvg');
+  const card = document.getElementById('coachCard');
+  if (!guideOn) return;
+  const c = coachSteps[coachIdx];
+  document.getElementById('coachPill').innerText = `안내 ${coachIdx + 1}/${coachSteps.length}`;
+  document.getElementById('coachTitle').innerText = c.title;
+  document.getElementById('coachBody').innerText = c.body;
+  document.getElementById('coachNextBtn').innerText = (coachIdx < coachSteps.length - 1) ? '다음 안내 →' : '안내 완료 ✓';
+
+  card.style.top = (c.pos === 'top') ? '130px' : 'auto';
+  card.style.bottom = (c.pos === 'bottom') ? '16px' : 'auto';
+
+  const phoneRect = document.getElementById('phoneFrame').getBoundingClientRect();
+  const targetEl = document.getElementById(c.target);
+  const tRect = targetEl.getBoundingClientRect();
+  const cRect = card.getBoundingClientRect();
+
+  const tx = tRect.left - phoneRect.left;
+  const ty = tRect.top - phoneRect.top;
+  const tw = tRect.width;
+  const th = tRect.height;
+  const tcx = tx + tw / 2;
+  const tcy = ty + th / 2;
+
+  const startX = (cRect.left - phoneRect.left) + cRect.width / 2;
+  const startY = (c.pos === 'top') ? (cRect.bottom - phoneRect.top + 4) : (cRect.top - phoneRect.top - 4);
+  const endY = (c.pos === 'top') ? (ty - 8) : (ty + th + 8);
+  const ctrlX = (startX + tcx) / 2 + 28;
+  const ctrlY = (startY + endY) / 2;
+
+  svg.innerHTML = `
+    <defs>
+      <marker id="arrowHead" markerWidth="10" markerHeight="10" refX="7" refY="3.5" orient="auto">
+        <polygon points="0 0, 8 3.5, 0 7" fill="#F97316" />
+      </marker>
+    </defs>
+    <rect x="${tx - 5}" y="${ty - 5}" width="${tw + 10}" height="${th + 10}" rx="16"
+      fill="rgba(249,115,22,0.08)" stroke="#F97316" class="pulse-ring" />
+    <circle cx="${tcx}" cy="${tcy}" r="18" fill="none" stroke="#F97316" stroke-width="2.5" stroke-dasharray="4 3" />
+    <path d="M ${startX} ${startY} Q ${ctrlX} ${ctrlY} ${tcx} ${endY}"
+      fill="none" stroke="#F97316" stroke-width="3" stroke-linecap="round" marker-end="url(#arrowHead)" />
+  `;
+}
+
+function selectChip(groupId, btn) {
+  document.querySelectorAll('#'+groupId+' .chip').forEach(c => c.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+function selectDocType(btn, name) {
+  selectChip('docTypes', btn);
+  document.getElementById('mockTitle').innerText = name;
+  document.getElementById('mockNumber').innerText =
+    name === '통장 사본' ? '110-123-456789' : '900101 - 1234567';
+  const isCopy = (name === '주민등록등본');
+  document.getElementById('pdfDemoBtn').style.display = isCopy ? 'block' : 'none';
+  const frontBox = document.getElementById('a4FrontBox');
+  const backBox = document.getElementById('a4BackBox');
+  if (isCopy) {
+    frontBox.style.width = '78%';
+    frontBox.style.aspectRatio = '210 / 297';
+    frontBox.innerText = '주민등록등본 1쪽 (비율 유지)';
+    backBox.style.display = 'none';
+  } else {
+    frontBox.style.width = '44%';
+    frontBox.style.aspectRatio = '1.585';
+    frontBox.innerText = '앞면 (가림 완료)';
+    backBox.style.display = 'flex';
+  }
+}
+function updateStamp() {
+  const v = document.getElementById('stampInput').value.trim();
+  const el = document.getElementById('a4StampPreview');
+  el.style.display = v ? 'block' : 'none';
+  el.innerText = v;
+}
+function toggleSigPad() {
+  const w = document.getElementById('sigPadWrap');
+  w.style.display = (w.style.display === 'none') ? 'flex' : 'none';
+}
+(function initSigCanvas() {
+  const c = document.getElementById('sigCanvas');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#0F172A';
+  let drawing = false;
+  c.addEventListener('pointerdown', e => {
+    drawing = true;
+    const r = c.getBoundingClientRect();
+    ctx.beginPath();
+    ctx.moveTo((e.clientX - r.left) * (c.width / r.width), (e.clientY - r.top) * (c.height / r.height));
+  });
+  c.addEventListener('pointermove', e => {
+    if (!drawing) return;
+    const r = c.getBoundingClientRect();
+    ctx.lineTo((e.clientX - r.left) * (c.width / r.width), (e.clientY - r.top) * (c.height / r.height));
+    ctx.stroke();
+  });
+  window.addEventListener('pointerup', () => { drawing = false; });
+})();
+function clearSig() {
+  const c = document.getElementById('sigCanvas');
+  c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  document.getElementById('a4SigPreview').style.display = 'none';
+}
+function applySig() {
+  const c = document.getElementById('sigCanvas');
+  const img = document.getElementById('a4SigPreview');
+  img.src = c.toDataURL('image/png');
+  img.style.display = 'block';
+  showToast('손글씨 서명이 A4 우측 하단에 합성되었습니다.');
+}
+function applyPreset(btn, purpose, sizeLabel, fax) {
+  selectChip('presets', btn);
+  currentPurpose = purpose;
+  document.querySelectorAll('#sizeChips .chip').forEach(c => c.classList.toggle('selected', c.innerText === sizeLabel));
+  setFaxMode(fax);
+  updateWm();
+}
+function setFaxMode(isFax) {
+  const chips = document.querySelectorAll('#colorChips .chip');
+  chips[0].classList.toggle('selected', !isFax);
+  chips[1].classList.toggle('selected', isFax);
+  document.getElementById('a4Sheet').classList.toggle('fax', isFax);
+}
+function updateWm() {
+  const rec = document.getElementById('recipientInput').value.trim();
+  document.getElementById('wmPreview').innerText = (rec ? rec + ' 제출용 · ' : '') + currentPurpose + ' · 2026.12.20';
+}
+function selectMask(el) {
+  document.querySelectorAll('.mask-rect').forEach(m => m.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedEl = el;
+}
+function deleteSelectedMask() { if (selectedEl) { selectedEl.remove(); selectedEl = null; } }
+function resetMask() {
+  const c = document.getElementById('targetMaskCanvas');
+  c.querySelectorAll('.mask-rect').forEach(m => m.remove());
+  const d = document.createElement('div');
+  d.className = 'mask-rect';
+  d.style.cssText = 'left:26%;top:53%;width:24%;height:14%;';
+  d.onclick = () => selectMask(d);
+  c.appendChild(d);
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.innerText = msg;
+  t.style.display = 'block';
+}
+window.addEventListener('load', () => setTimeout(renderCoach, 80));
+window.addEventListener('resize', renderCoach);
+</script>
+</body>
+</html>

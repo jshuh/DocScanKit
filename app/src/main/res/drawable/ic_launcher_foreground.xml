@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 신분증 카드 외곽 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,34 L84,34 A4,4 0 0,1 88,38 L88,70 A4,4 0 0,1 84,74 L24,74 A4,4 0 0,1 20,70 L20,38 A4,4 0 0,1 24,34 Z" />
+    <!-- 왼쪽 인물 아이콘 영역 -->
+    <path
+        android:fillColor="#DBEAFE"
+        android:pathData="M27,42 L45,42 L45,66 L27,66 Z" />
+    <!-- 이름 줄 -->
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M51,44 L78,44 L78,48 L51,48 Z" />
+    <!-- 주민번호 뒷자리 영구 가림 바 -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M51,53 L81,53 L81,60 L51,60 Z" />
+    <!-- 하단 보안 방패 배지 -->
+    <path
+        android:fillColor="#059669"
+        android:pathData="M74,60 L84,64 L84,72 C84,77 79,81 74,83 C69,81 64,77 64,72 L64,64 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70,71 L73,74 L79,68 L77.5,66.5 L73,71 L71.5,69.5 Z" />
+</vector>
