@@ -140,6 +140,9 @@ fun DocScanKitRootScreen(
     onExportAndShare: () -> Unit,
     onExportAndSendFax: () -> Unit,
     onWipeCache: () -> Unit,
+    onSaveToDownloads: () -> Unit,
+    onAddBundlePages: () -> Unit,
+    onConfirmConflict: () -> Unit,
     onDismissWipePrompt: () -> Unit,
     onLaunchBilling: () -> Unit,
     onDismissPaywall: () -> Unit,
@@ -218,7 +221,10 @@ fun DocScanKitRootScreen(
                         onExportAndShare = onExportAndShare,
                         onExportAndSendFax = onExportAndSendFax,
                         onBackToMask = { onSelectStep(ScanStep.MASK_EDIT) },
-                        onWipeCache = onWipeCache
+                        onWipeCache = onWipeCache,
+                        onSaveToDownloads = onSaveToDownloads,
+                        onAddBundlePages = onAddBundlePages,
+                        onConfirmConflict = onConfirmConflict
                     )
                 }
 
@@ -1005,7 +1011,10 @@ private fun ExportPrepareScreen(
     onExportAndShare: () -> Unit,
     onExportAndSendFax: () -> Unit,
     onBackToMask: () -> Unit,
-    onWipeCache: () -> Unit
+    onWipeCache: () -> Unit,
+    onSaveToDownloads: () -> Unit,
+    onAddBundlePages: () -> Unit,
+    onConfirmConflict: () -> Unit
 ) {
     val purposes = listOf("본인 확인 제출용", "취업 서류 제출용", "임대차 계약용", "대출 심사용", "통신 가입용")
 
@@ -1145,15 +1154,7 @@ private fun ExportPrepareScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    // 제출 반려 방지 1초 자동 진단
-            val hasMask = (state.frontCard?.masks?.isNotEmpty() == true)
-            SectionCard(title = "제출 반려 방지 1초 진단") {
-                DiagCheckRow(ok = hasMask, text = if (hasMask) "주민번호·계좌 가림 영역 확인됨" else "가림 영역이 없습니다 (2단계에서 확인 필요)")
-                DiagCheckRow(ok = true, text = "목표 용량 맞춤 (${state.targetSize.label}) 준비됨")
-                DiagCheckRow(ok = true, text = "EXIF 메타데이터 제거 · 인터넷 권한 0개 보안 적용")
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { showSignaturePad = true },
                             modifier = Modifier.weight(1f)
@@ -1196,15 +1197,7 @@ private fun ExportPrepareScreen(
                 }
 
                 Text("파일 형식", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
-                // 제출 반려 방지 1초 자동 진단
-            val hasMask = (state.frontCard?.masks?.isNotEmpty() == true)
-            SectionCard(title = "제출 반려 방지 1초 진단") {
-                DiagCheckRow(ok = hasMask, text = if (hasMask) "주민번호·계좌 가림 영역 확인됨" else "가림 영역이 없습니다 (2단계에서 확인 필요)")
-                DiagCheckRow(ok = true, text = "목표 용량 맞춤 (${state.targetSize.label}) 준비됨")
-                DiagCheckRow(ok = true, text = "EXIF 메타데이터 제거 · 인터넷 권한 0개 보안 적용")
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExportFormat.entries.forEach { fmt ->
                         FilterChip(
                             selected = state.exportFormat == fmt,
@@ -1236,20 +1229,62 @@ private fun ExportPrepareScreen(
                 )
             }
 
-            // 제출 반려 방지 1초 자동 진단
+            // 제출 서류 묶음 (신분증 + 통장 + 등본 합치기)
+            SectionCard(title = "제출 서류 묶음 (추가 페이지 ${state.extraBundlePages.size}쪽)") {
+                Text(
+                    text = "신분증 외에 통장 사본·등본 이미지를 추가해 1개 PDF로 묶어 보낼 수 있습니다.",
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                )
+                OutlinedButton(onClick = onAddBundlePages, modifier = Modifier.fillMaxWidth()) {
+                    Text("➕ 서류 페이지 추가 (통장·등본 이미지)", fontSize = 12.5.sp)
+                }
+            }
+
+            // 실제 파일·마스크 검증 기반 제출 전 체크리스트
             val hasMask = (state.frontCard?.masks?.isNotEmpty() == true)
-            SectionCard(title = "제출 반려 방지 1초 진단") {
-                DiagCheckRow(ok = hasMask, text = if (hasMask) "주민번호·계좌 가림 영역 확인됨" else "가림 영역이 없습니다 (2단계에서 확인 필요)")
-                DiagCheckRow(ok = true, text = "목표 용량 맞춤 (${state.targetSize.label}) 준비됨")
-                DiagCheckRow(ok = true, text = "EXIF 메타데이터 제거 · 인터넷 권한 0개 보안 적용")
+            val hasUnconfirmedConflict = (state.frontCard?.detectionResult?.hasConflict == true) && !state.conflictConfirmed
+            val res = state.exportResult
+            SectionCard(title = "제출 전 실제 검증") {
+                DiagCheckRow(
+                    ok = hasMask && !hasUnconfirmedConflict,
+                    text = when {
+                        !hasMask -> "가림 영역이 없습니다 (2단계에서 확인 필요)"
+                        hasUnconfirmedConflict -> "OCR·규격 불일치 경고 — 가림 위치를 확인해 주세요"
+                        else -> "가림 영역 ${state.frontCard?.masks?.size ?: 0}개 설정됨 (직접 확인 권장)"
+                    }
+                )
+                if (hasUnconfirmedConflict) {
+                    TextButton(onClick = onConfirmConflict, contentPadding = PaddingValues(0.dp)) {
+                        Text("✓ 가림 위치 직접 확인 완료", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (res != null) {
+                    DiagCheckRow(
+                        ok = res.withinSizeLimit,
+                        text = "실제 파일 용량: ${res.sizeBytes / 1024} KB (${res.pageCount}페이지 · ${if (res.withinSizeLimit) "기준 충족" else "기준 초과"})"
+                    )
+                    DiagCheckRow(
+                        ok = res.verifiedReadable && res.hasNoGpsExif,
+                        text = if (res.verifiedReadable && res.hasNoGpsExif) "파일 열기 정상 · GPS/EXIF 위치정보 없음 확인" else "파일 검증 오류"
+                    )
+                } else {
+                    DiagCheckRow(
+                        ok = true,
+                        text = "내보내기 시 ${state.targetSize.label} 실측 압축 및 GPS 제거 자동 검증"
+                    )
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onBackToMask, modifier = Modifier.weight(1f)) {
                     Text("← 가림 수정")
                 }
+                OutlinedButton(onClick = onSaveToDownloads, modifier = Modifier.weight(1f)) {
+                    Text("💾 다운로드 저장")
+                }
                 OutlinedButton(onClick = onWipeCache, modifier = Modifier.weight(1f)) {
-                    Text("원본 즉시 삭제")
+                    Text("원본 삭제")
                 }
             }
         }

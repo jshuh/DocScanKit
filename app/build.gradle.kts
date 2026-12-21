@@ -20,7 +20,7 @@ android {
     defaultConfig {
         applicationId = "com.docscankit.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
     }
@@ -85,8 +85,8 @@ dependencies {
     // ModuleInstall for pre-downloading scanner/OCR modules on first launch
     implementation("com.google.android.gms:play-services-base:18.5.0")
 
-    // Google Play Billing (one-time lifetime unlock)
-    implementation("com.android.billingclient:billing-ktx:7.1.1")
+    // Google Play Billing (one-time lifetime unlock, Billing Library 8)
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
 
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")

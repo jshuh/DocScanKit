@@ -69,6 +69,14 @@ class MainActivity : ComponentActivity() {
         viewModel.onShareReturned()
     }
 
+    private val bundlePagePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(5)
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            viewModel.addBundlePagesFromUris(uris)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -77,6 +85,7 @@ class MainActivity : ComponentActivity() {
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE
         )
+        handleIncomingShareIntent(intent)
 
         setContent {
             DocScanKitTheme {
@@ -113,6 +122,13 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onWipeCache = viewModel::wipeTemporaryCache,
+                    onSaveToDownloads = viewModel::saveToDownloads,
+                    onAddBundlePages = {
+                        bundlePagePickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onConfirmConflict = viewModel::confirmConflict,
                     onDismissWipePrompt = viewModel::dismissWipeAfterSharePrompt,
                     onLaunchBilling = { viewModel.billingManager.launchPurchaseFlow(this) },
                     onDismissPaywall = viewModel::dismissPaywall,
@@ -197,6 +213,29 @@ class MainActivity : ComponentActivity() {
             shareLauncher.launch(baseIntent)
         } else {
             shareLauncher.launch(Intent.createChooser(baseIntent, "팩스를 보낼 앱(모바일 팩스 등)을 선택하세요"))
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingShareIntent(intent)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun handleIncomingShareIntent(incoming: Intent?) {
+        if (incoming == null) return
+        val action = incoming.action ?: return
+        val uris = when (action) {
+            Intent.ACTION_SEND -> listOfNotNull(incoming.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+            Intent.ACTION_SEND_MULTIPLE -> incoming.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+            else -> emptyList()
+        }
+        if (uris.isEmpty()) return
+        val mime = incoming.type ?: ""
+        if (mime == "application/pdf") {
+            viewModel.onPdfUriReceived(uris.first())
+        } else {
+            viewModel.onScanUrisReceived(uris.take(2), null)
         }
     }
 }

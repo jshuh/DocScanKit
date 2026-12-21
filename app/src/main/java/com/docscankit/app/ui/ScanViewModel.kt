@@ -1,6 +1,7 @@
 package com.docscankit.app.ui
 
 import android.app.Application
+import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -8,6 +9,9 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -55,7 +59,10 @@ data class ScanUiState(
     val activeSide: CardSide = CardSide.FRONT,
     val frontCard: CapturedCardSide? = null,
     val backCard: CapturedCardSide? = null,
+    val extraBundlePages: List<CapturedCardSide> = emptyList(),
     val selectedMaskId: String? = null,
+    val conflictConfirmed: Boolean = false,
+    val hasExportedCurrentSession: Boolean = false,
     val isDetecting: Boolean = false,
     val isExporting: Boolean = false,
     val watermark: WatermarkConfig = WatermarkConfig(
@@ -406,11 +413,13 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         activeDetectionJob = viewModelScope.launch {
             try {
                 val ctx = getApplication<Application>()
+                var totalPdfPages = 0
                 val pages = withContext(Dispatchers.IO) {
                     val rendered = mutableListOf<Bitmap>()
                     ctx.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
                         PdfRenderer(pfd).use { renderer ->
-                            val count = renderer.pageCount.coerceAtMost(2)
+                            totalPdfPages = renderer.pageCount
+                            val count = renderer.pageCount.coerceAtMost(10)
                             for (i in 0 until count) {
                                 renderer.openPage(i).use { page ->
                                     val scale = (1800f / page.width.coerceAtLeast(1)).coerceIn(1.5f, 3.0f)
@@ -419,7 +428,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                                     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                                     Canvas(bmp).drawColor(Color.WHITE)
                                     page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                    rendered.add(PixelRedactor.downscaleToMaxEdge(bmp, 2600))
+                                    val scaled = PixelRedactor.downscaleToMaxEdge(bmp, 2600)
+                                    if (scaled !== bmp) bmp.recycle()
+                                    rendered.add(scaled)
                                 }
                             }
                         }
@@ -440,14 +451,24 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     null
                 }
+                val extraData = if (pages.size > 2) {
+                    pages.drop(2).map { bmp ->
+                        val det = maskingEngine.detectMasks(bmp, IdCardType.RESIDENT_COPY, CardSide.FRONT)
+                        CapturedCardSide(CardSide.FRONT, bmp, det.rects, det)
+                    }
+                } else {
+                    emptyList()
+                }
+                val pageNote = if (totalPdfPages > 10) " (전체 ${totalPdfPages}쪽 중 10쪽까지 불러옴)" else ""
 
                 _uiState.update {
                     it.copy(
                         frontCard = frontData,
                         backCard = backData,
+                        extraBundlePages = extraData,
                         activeSide = CardSide.FRONT,
                         step = ScanStep.MASK_EDIT,
-                        statusMessage = "PDF ${pages.size}페이지에서 주민번호 뒷자리를 자동 감지했습니다."
+                        statusMessage = "PDF ${pages.size}페이지에서 주민번호 뒷자리를 자동 감지했습니다.$pageNote"
                     )
                 }
             } catch (e: CancellationException) {
@@ -513,6 +534,85 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(showWipeAfterSharePrompt = false) }
     }
 
+    fun confirmConflict() {
+        _uiState.update { it.copy(conflictConfirmed = true) }
+    }
+
+    fun addBundlePagesFromUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val currentState = _uiState.value
+        if (currentState.isDetecting || currentState.isExporting) return
+        _uiState.update { it.copy(isDetecting = true, statusMessage = null) }
+        activeDetectionJob = viewModelScope.launch {
+            try {
+                val ctx = getApplication<Application>()
+                val added = withContext(Dispatchers.IO) {
+                    uris.mapNotNull { uri ->
+                        decodeNormalizedBitmap(ctx, uri)?.let { bmp ->
+                            val det = maskingEngine.detectMasks(bmp, IdCardType.RESIDENT_COPY, CardSide.FRONT)
+                            CapturedCardSide(CardSide.FRONT, bmp, det.rects, det)
+                        }
+                    }
+                }
+                ensureActive()
+                if (added.isNotEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            extraBundlePages = it.extraBundlePages + added,
+                            exportFormat = ExportFormat.PDF,
+                            statusMessage = "서류 묶음에 ${added.size}페이지가 추가되었습니다."
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                _uiState.update { it.copy(statusMessage = "서류 페이지 추가 중 오류: ${t.localizedMessage ?: "알 수 없음"}") }
+            } finally {
+                _uiState.update { it.copy(isDetecting = false) }
+            }
+        }
+    }
+
+    fun saveToDownloads() {
+        generateExport(forceFaxPreset = false) { res ->
+            viewModelScope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    val ctx = getApplication<Application>()
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val values = ContentValues().apply {
+                                put(MediaStore.Downloads.DISPLAY_NAME, res.file.name)
+                                put(MediaStore.Downloads.MIME_TYPE, res.format.mimeType)
+                                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                            }
+                            val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            if (uri != null) {
+                                ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                                    res.file.inputStream().use { inp -> inp.copyTo(out) }
+                                }
+                                true
+                            } else false
+                        } else {
+                            false
+                        }
+                    } catch (_: Throwable) {
+                        false
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        statusMessage = if (saved) {
+                            "다운로드 폴더에 저장되었습니다: ${res.file.name}"
+                        } else {
+                            "저장 실패: 공유 버튼으로 파일 앱에 저장해 주세요."
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     fun applyPreset(preset: SubmissionPreset) {
         _uiState.update { state ->
             state.copy(
@@ -531,7 +631,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val state = _uiState.value
         if (state.isExporting || state.isDetecting) return
-        if (!trialPrefs.canExport()) {
+        if (!state.hasExportedCurrentSession && !trialPrefs.canExport()) {
             _uiState.update { it.copy(showPaywall = true) }
             return
         }
@@ -557,6 +657,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     A4PdfAndCompressor.export(
                         context = getApplication(),
                         sides = sides,
+                        extraPages = state.extraBundlePages,
                         watermark = state.watermark,
                         targetSize = state.targetSize,
                         format = effectiveFormat,
@@ -567,11 +668,14 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 ensureActive()
-                trialPrefs.recordExportUsed()
+                if (!state.hasExportedCurrentSession) {
+                    trialPrefs.recordExportUsed()
+                }
                 _uiState.update {
                     it.copy(
                         isExporting = false,
                         exportResult = result,
+                        hasExportedCurrentSession = true,
                         freeRemaining = trialPrefs.getFreeRemaining()
                     )
                 }

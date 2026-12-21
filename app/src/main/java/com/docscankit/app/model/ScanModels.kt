@@ -112,7 +112,11 @@ data class ExportResult(
     val file: File,
     val sizeBytes: Long,
     val qualityUsed: Int,
-    val format: ExportFormat
+    val format: ExportFormat,
+    val pageCount: Int = 1,
+    val withinSizeLimit: Boolean = true,
+    val verifiedReadable: Boolean = true,
+    val hasNoGpsExif: Boolean = true
 )
 
 data class SignatureConfig(

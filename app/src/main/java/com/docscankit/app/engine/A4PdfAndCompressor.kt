@@ -9,6 +9,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import androidx.exifinterface.media.ExifInterface
 import com.docscankit.app.model.CapturedCardSide
 import com.docscankit.app.model.ExportColorMode
 import com.docscankit.app.model.ExportFormat
@@ -55,6 +58,7 @@ object A4PdfAndCompressor {
     fun export(
         context: Context,
         sides: List<CapturedCardSide>,
+        extraPages: List<CapturedCardSide> = emptyList(),
         watermark: WatermarkConfig,
         targetSize: ExportTargetSize,
         format: ExportFormat,
@@ -63,15 +67,18 @@ object A4PdfAndCompressor {
         cardType: IdCardType = IdCardType.RESIDENT_ID,
         filenameBase: String
     ): ExportResult {
-        val redactedBitmaps = sides.map { side ->
+        fun processSide(side: CapturedCardSide): Pair<com.docscankit.app.model.CardSide, Bitmap> {
             val redacted = PixelRedactor.applyPermanentRedaction(side.bitmap, side.masks)
             val processed = if (colorMode == ExportColorMode.FAX_BW) {
                 PixelRedactor.toFaxHighContrastBw(redacted).also { redacted.recycle() }
             } else {
                 redacted
             }
-            side.side to processed
+            return side.side to processed
         }
+
+        val redactedBitmaps = sides.map(::processSide)
+        val redactedExtra = extraPages.map(::processSide)
 
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val safeName = filenameBase.replace(Regex("""[^a-zA-Z0-9가-힣._-]"""), "_").ifBlank { "id_copy" }
@@ -86,7 +93,7 @@ object A4PdfAndCompressor {
         try {
             for (scale in scales) {
                 if (maxBytes == null) {
-                    val bytes = renderA4Bytes(redactedBitmaps, watermark, signature, cardType, format, scale, quality = 92)
+                    val bytes = renderA4Bytes(redactedBitmaps, redactedExtra, watermark, signature, cardType, format, scale, quality = 92)
                     bestBytes = bytes
                     bestQuality = 92
                     break
@@ -100,7 +107,7 @@ object A4PdfAndCompressor {
 
                 while (low <= high) {
                     val mid = (low + high) / 2
-                    val candidate = renderA4Bytes(redactedBitmaps, watermark, signature, cardType, format, scale, mid)
+                    val candidate = renderA4Bytes(redactedBitmaps, redactedExtra, watermark, signature, cardType, format, scale, mid)
                     if (candidate.size <= maxBytes) {
                         foundUnderLimit = candidate
                         foundQuality = mid
@@ -115,12 +122,13 @@ object A4PdfAndCompressor {
                     bestQuality = foundQuality
                     break
                 } else if (scale == scales.last()) {
-                    bestBytes = renderA4Bytes(redactedBitmaps, watermark, signature, cardType, format, scale, low)
+                    bestBytes = renderA4Bytes(redactedBitmaps, redactedExtra, watermark, signature, cardType, format, scale, low)
                     bestQuality = low
                 }
             }
         } finally {
             redactedBitmaps.forEach { it.second.recycle() }
+            redactedExtra.forEach { it.second.recycle() }
         }
 
         val finalBytes = bestBytes ?: ByteArray(0)
@@ -128,12 +136,39 @@ object A4PdfAndCompressor {
             fos.write(finalBytes)
         }
 
+        val (verifiedPages, readable, noGps) = verifyOutputFile(outFile, format)
+        val sizeOk = maxBytes == null || outFile.length() <= maxBytes
+
         return ExportResult(
             file = outFile,
             sizeBytes = outFile.length(),
             qualityUsed = bestQuality,
-            format = format
+            format = format,
+            pageCount = verifiedPages,
+            withinSizeLimit = sizeOk,
+            verifiedReadable = readable,
+            hasNoGpsExif = noGps
         )
+    }
+
+    private fun verifyOutputFile(file: File, format: ExportFormat): Triple<Int, Boolean, Boolean> {
+        if (!file.exists() || file.length() == 0L) return Triple(0, false, false)
+        return try {
+            if (format == ExportFormat.JPG) {
+                val exif = ExifInterface(file)
+                val hasGps = exif.latLong != null
+                Triple(1, true, !hasGps)
+            } else {
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                    PdfRenderer(pfd).use { renderer ->
+                        val count = renderer.pageCount
+                        Triple(count, count > 0, true)
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            Triple(0, false, false)
+        }
     }
 
     /**
@@ -171,6 +206,7 @@ object A4PdfAndCompressor {
 
     private fun renderA4Bytes(
         redactedSides: List<Pair<com.docscankit.app.model.CardSide, Bitmap>>,
+        redactedExtra: List<Pair<com.docscankit.app.model.CardSide, Bitmap>>,
         watermark: WatermarkConfig,
         signature: SignatureConfig,
         cardType: IdCardType,
@@ -180,31 +216,38 @@ object A4PdfAndCompressor {
     ): ByteArray {
         val pageW = (A4_WIDTH_PT * renderScale).roundToInt()
         val pageH = (A4_HEIGHT_PT * renderScale).roundToInt()
-        val a4Bitmap = Bitmap.createBitmap(pageW, pageH, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(a4Bitmap)
-        canvas.drawColor(Color.WHITE)
 
-        drawA4Content(canvas, redactedSides, watermark, signature, cardType, renderScale)
-
-        return if (format == ExportFormat.JPG) {
-            ByteArrayOutputStream().use { bos ->
-                // Bitmap.compress는 EXIF 메타데이터 없이 순수 픽셀만 인코딩한다
+        fun renderSinglePage(
+            pageSides: List<Pair<com.docscankit.app.model.CardSide, Bitmap>>,
+            pageCardType: IdCardType
+        ): ByteArray {
+            val a4Bitmap = Bitmap.createBitmap(pageW, pageH, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(a4Bitmap)
+            canvas.drawColor(Color.WHITE)
+            drawA4Content(canvas, pageSides, watermark, signature, pageCardType, renderScale)
+            return ByteArrayOutputStream().use { bos ->
                 a4Bitmap.compress(Bitmap.CompressFormat.JPEG, quality, bos)
                 a4Bitmap.recycle()
                 bos.toByteArray()
             }
-        } else {
-            // PDF 내부에 압축된 JPEG 페이지를 배치하여 정확한 파일 용량 제어
-            val compressedPageBytes = ByteArrayOutputStream().use { bos ->
-                a4Bitmap.compress(Bitmap.CompressFormat.JPEG, quality, bos)
-                a4Bitmap.recycle()
-                bos.toByteArray()
+        }
+
+        val firstPageBytes = renderSinglePage(redactedSides, cardType)
+        if (format == ExportFormat.JPG) {
+            return firstPageBytes
+        }
+
+        val pdf = PdfDocument()
+        val allPagesBytes = buildList {
+            add(firstPageBytes)
+            for (extra in redactedExtra) {
+                add(renderSinglePage(listOf(extra), IdCardType.RESIDENT_COPY))
             }
-            val decoded = android.graphics.BitmapFactory.decodeByteArray(
-                compressedPageBytes, 0, compressedPageBytes.size
-            )
-            val pdf = PdfDocument()
-            val pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, 1).create()
+        }
+
+        allPagesBytes.forEachIndexed { idx, jpgBytes ->
+            val decoded = android.graphics.BitmapFactory.decodeByteArray(jpgBytes, 0, jpgBytes.size)
+            val pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, idx + 1).create()
             val page = pdf.startPage(pageInfo)
             page.canvas.drawBitmap(
                 decoded,
@@ -214,12 +257,12 @@ object A4PdfAndCompressor {
             )
             pdf.finishPage(page)
             decoded.recycle()
+        }
 
-            ByteArrayOutputStream().use { bos ->
-                pdf.writeTo(bos)
-                pdf.close()
-                bos.toByteArray()
-            }
+        return ByteArrayOutputStream().use { bos ->
+            pdf.writeTo(bos)
+            pdf.close()
+            bos.toByteArray()
         }
     }
 

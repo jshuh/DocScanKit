@@ -35,7 +35,7 @@ class IdMaskingEngine {
         private val LICENSE_NUM_REGEX = Regex("""\d{2}\s*[-–—]\s*\d{2}\s*[-–—]\s*\d{6}\s*[-–—]\s*\d{2}""")
         private val BANK_ACCOUNT_REGEX = Regex("""\b\d{2,6}\s*[-–—.\s]\s*\d{2,6}\s*[-–—.\s]\s*\d{2,6}(?:\s*[-–—.\s]\s*\d{1,4})?\b""")
         private val BANK_ACCOUNT_COMPACT_REGEX = Regex("""\b\d{10,14}\b""")
-        private const val OVERLAP_IOU_THRESHOLD = 0.08f
+        private const val OVERLAP_IOU_THRESHOLD = 0.25f
         private const val OCR_BOX_PADDING_X = 0.015f
         private const val OCR_BOX_PADDING_Y = 0.012f
 
@@ -83,20 +83,20 @@ class IdMaskingEngine {
     ): MaskDetectionResult {
         val layoutRects = fixedLayoutRects(cardType, side)
 
-        if (side == CardSide.BACK) {
-            return MaskDetectionResult(
-                rects = layoutRects,
-                hasConflict = false,
-                conflictMessage = null,
-                ocrDetectedCount = 0
-            )
-        }
-
         val ocrText = runKoreanOcr(bitmap)
         val ocrRects = if (ocrText != null) {
             extractSensitiveRectsFromOcr(ocrText, bitmap.width, bitmap.height, cardType)
         } else {
             emptyList()
+        }
+
+        if (side == CardSide.BACK) {
+            return MaskDetectionResult(
+                rects = ocrRects,
+                hasConflict = false,
+                conflictMessage = if (ocrRects.isNotEmpty()) "뒷면에서도 숫자 패턴 ${ocrRects.size}건을 감지해 가렸습니다." else null,
+                ocrDetectedCount = ocrRects.size
+            )
         }
 
         if (ocrRects.isEmpty()) {
