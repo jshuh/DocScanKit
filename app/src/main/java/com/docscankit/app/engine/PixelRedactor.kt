@@ -10,12 +10,20 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * 되살릴 수 없는 영구 픽셀 덮어쓰기(마스킹) 및 2,600px 다운스케일 유틸리티.
+ * 되살릴 수 없는 영구 픽셀 덮어쓰기(마스킹), 2,600px 다운스케일,
+ * 그리고 팩스 전송용 로컬 조명 평탄화(그림자/홀로그램 제거) 필터 유틸리티.
  */
 object PixelRedactor {
 
     const val DEFAULT_MAX_EDGE_PX = 2600
     private val REDACT_COLOR = Color.rgb(17, 24, 39)
+
+    // 로컬 배경 밝기 추정을 위한 다운샘플 비율 (원본의 1/16 크기로 저주파 조명 성분 추출)
+    private const val BG_ESTIMATE_DIVISOR = 16
+    private const val MIN_BG_LUMINANCE = 32f
+    private const val TARGET_PAPER_WHITE = 235f
+    private const val FAX_CONTRAST_PIVOT = 165f
+    private const val FAX_CONTRAST_GAIN = 2.1f
 
     fun downscaleToMaxEdge(source: Bitmap, maxEdgePx: Int = DEFAULT_MAX_EDGE_PX): Bitmap {
         val maxSide = max(source.width, source.height)
@@ -48,7 +56,9 @@ object PixelRedactor {
     }
 
     /**
-     * 팩스 전송용 고대비 흑백 변환: 회색 배경 노이즈를 줄이고 문자/경계선을 선명하게 만든다.
+     * 팩스 전송용 로컬 조명 평탄화 + 고대비 흑백 변환:
+     * 저해상도 배경 밝기 맵으로 그림자·조명 불균일을 먼저 제거한 뒤 대비를 높여
+     * 모바일 팩스 수신 시 글자 뭉개짐과 배경 얼룩을 방지한다.
      */
     fun toFaxHighContrastBw(source: Bitmap): Bitmap {
         val w = source.width
@@ -56,14 +66,34 @@ object PixelRedactor {
         val pixels = IntArray(w * h)
         source.getPixels(pixels, 0, w, 0, 0, w, h)
 
+        val bgW = (w / BG_ESTIMATE_DIVISOR).coerceAtLeast(8)
+        val bgH = (h / BG_ESTIMATE_DIVISOR).coerceAtLeast(8)
+        val small = Bitmap.createScaledBitmap(source, bgW, bgH, true)
+        val smoothBg = Bitmap.createScaledBitmap(small, w, h, true)
+        small.recycle()
+
+        val bgPixels = IntArray(w * h)
+        smoothBg.getPixels(bgPixels, 0, w, 0, 0, w, h)
+        smoothBg.recycle()
+
         for (i in pixels.indices) {
             val c = pixels[i]
             val r = (c shr 16) and 0xFF
             val g = (c shr 8) and 0xFF
             val b = c and 0xFF
-            val lum = (0.299f * r + 0.587f * g + 0.114f * b)
-            // 고대비 S-커브/클리핑으로 팩스 가독성 향상 (밝은 배경은 흰색, 어두운 글자는 진하게)
-            val stretched = (((lum - 128f) * 1.65f) + 138f).roundToInt().coerceIn(0, 255)
+            val lum = 0.299f * r + 0.587f * g + 0.114f * b
+
+            val bc = bgPixels[i]
+            val br = (bc shr 16) and 0xFF
+            val bg = (bc shr 8) and 0xFF
+            val bb = bc and 0xFF
+            val bgLum = (0.299f * br + 0.587f * bg + 0.114f * bb).coerceAtLeast(MIN_BG_LUMINANCE)
+
+            // 배경 밝기 정규화 후 팩스용 고대비 적용
+            val flattened = ((lum / bgLum) * TARGET_PAPER_WHITE).coerceIn(0f, 255f)
+            val stretched = (((flattened - FAX_CONTRAST_PIVOT) * FAX_CONTRAST_GAIN) + FAX_CONTRAST_PIVOT)
+                .roundToInt()
+                .coerceIn(0, 255)
             pixels[i] = Color.rgb(stretched, stretched, stretched)
         }
 

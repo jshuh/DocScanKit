@@ -13,7 +13,7 @@ class TrialPrefs(context: Context) {
         private const val PREFS_NAME = "docscankit_trial_prefs"
         private const val KEY_EXPORTS_USED = "exports_used"
         private const val KEY_LIFETIME_UNLOCKED = "lifetime_unlocked"
-        const val FREE_EXPORT_LIMIT = 3
+        const val FREE_EXPORT_LIMIT = 1
     }
 
     fun getExportsUsed(): Int = prefs.getInt(KEY_EXPORTS_USED, 0)

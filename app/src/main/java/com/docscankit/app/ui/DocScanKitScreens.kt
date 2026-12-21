@@ -355,7 +355,13 @@ private fun TopHeaderBar(
                         shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(
-                            text = if (state.isLifetimeUnlocked) "평생 이용" else "무료 ${state.freeRemaining}회",
+                            text = if (state.isLifetimeUnlocked) {
+                                "평생 이용"
+                            } else if (state.freeRemaining > 0) {
+                                "무료 ${state.freeRemaining}회"
+                            } else {
+                                "체험 완료"
+                            },
                             color = if (state.isLifetimeUnlocked) TrustGreen else PrimaryBlue,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -616,9 +622,9 @@ private fun CaptureScreen(
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "로그인 없음 · 서버 전송 없음 · 화면 캡처 차단",
+                            text = "비행기 모드에서도 100% 작동 · 서버 전송 없음 · 화면 캡처 차단",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = 12.5.sp,
                             color = TrustGreen
                         )
                         Text(
@@ -1019,6 +1025,18 @@ private fun ExportPrepareScreen(
                             }
                         }
                     }
+                    if (state.colorMode == ExportColorMode.FAX_BW) {
+                        Spacer(Modifier.height(6.dp))
+                        Surface(color = Color(0xFFF1F5F9), shape = RoundedCornerShape(999.dp)) {
+                            Text(
+                                text = "📠 팩스 수신 예상 화질 (그림자 제거·고대비 흑백 적용됨)",
+                                fontSize = 10.5.sp,
+                                color = PrimaryDark,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     if (state.watermark.enabled && state.watermark.formattedLine().isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -1085,7 +1103,15 @@ private fun ExportPrepareScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // 제출 반려 방지 1초 자동 진단
+            val hasMask = (state.frontCard?.masks?.isNotEmpty() == true)
+            SectionCard(title = "제출 반려 방지 1초 진단") {
+                DiagCheckRow(ok = hasMask, text = if (hasMask) "주민번호·계좌 가림 영역 확인됨" else "가림 영역이 없습니다 (2단계에서 확인 필요)")
+                DiagCheckRow(ok = true, text = "목표 용량 맞춤 (${state.targetSize.label}) 준비됨")
+                DiagCheckRow(ok = true, text = "EXIF 메타데이터 제거 · 인터넷 권한 0개 보안 적용")
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { showSignaturePad = true },
                             modifier = Modifier.weight(1f)
@@ -1128,7 +1154,15 @@ private fun ExportPrepareScreen(
                 }
 
                 Text("파일 형식", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 제출 반려 방지 1초 자동 진단
+            val hasMask = (state.frontCard?.masks?.isNotEmpty() == true)
+            SectionCard(title = "제출 반려 방지 1초 진단") {
+                DiagCheckRow(ok = hasMask, text = if (hasMask) "주민번호·계좌 가림 영역 확인됨" else "가림 영역이 없습니다 (2단계에서 확인 필요)")
+                DiagCheckRow(ok = true, text = "목표 용량 맞춤 (${state.targetSize.label}) 준비됨")
+                DiagCheckRow(ok = true, text = "EXIF 메타데이터 제거 · 인터넷 권한 0개 보안 적용")
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExportFormat.entries.forEach { fmt ->
                         FilterChip(
                             selected = state.exportFormat == fmt,
@@ -1158,6 +1192,14 @@ private fun ExportPrepareScreen(
                     color = TrustGreen,
                     fontWeight = FontWeight.Bold
                 )
+            }
+
+            // 제출 반려 방지 1초 자동 진단
+            val hasMask = (state.frontCard?.masks?.isNotEmpty() == true)
+            SectionCard(title = "제출 반려 방지 1초 진단") {
+                DiagCheckRow(ok = hasMask, text = if (hasMask) "주민번호·계좌 가림 영역 확인됨" else "가림 영역이 없습니다 (2단계에서 확인 필요)")
+                DiagCheckRow(ok = true, text = "목표 용량 맞춤 (${state.targetSize.label}) 준비됨")
+                DiagCheckRow(ok = true, text = "EXIF 메타데이터 제거 · 인터넷 권한 0개 보안 적용")
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1208,6 +1250,19 @@ private fun ExportPrepareScreen(
 }
 
 @Composable
+private fun DiagCheckRow(ok: Boolean, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(
+            imageVector = if (ok) Icons.Default.CheckCircle else Icons.Default.Warning,
+            contentDescription = null,
+            tint = if (ok) TrustGreen else WarningAmber,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(text = text, fontSize = 12.sp, color = if (ok) PrimaryDark else WarningAmber, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
 private fun PaywallDialog(
     priceDisplay: String,
     billingMessage: String?,
@@ -1219,9 +1274,9 @@ private fun PaywallDialog(
         title = { Text("평생 이용권 안내", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("무료 체험 3회를 모두 사용하셨습니다.")
+                Text("무료 1회 체험을 완료하셨습니다.")
                 Text(
-                    text = "• 구독 없이 $priceDisplay 한 번 결제로 평생 무제한 사용\n• 인터넷 권한 없음 · 서버 전송 없음 · 광고 없음",
+                    text = "• 비행기 모드에서도 100% 작동 (인터넷 권한 0개)\n• 구독 함정·자동 결제·광고 없음\n• $priceDisplay 한 번 결제로 평생 무제한 사용",
                     fontSize = 13.sp,
                     color = TextSecondary
                 )

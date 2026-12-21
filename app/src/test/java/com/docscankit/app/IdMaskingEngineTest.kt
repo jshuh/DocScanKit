@@ -131,4 +131,9 @@ class IdMaskingEngineTest {
         assertTrue(h > w)
         assertEquals(2100f / 2970f, w / h, 0.01f)
     }
+
+    @Test
+    fun freeExportLimit_isSetToOneCompleteTrial() {
+        assertEquals(1, com.docscankit.app.data.TrialPrefs.FREE_EXPORT_LIMIT)
+    }
 }
