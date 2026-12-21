@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>무료 신분증 주민번호 가리기 · 앞뒤 A4 배치 웹 도구 — 신분증 사본 키트</title>
+<meta name="description" content="서버 전송 없이 브라우저 안에서 바로 신분증 주민번호 뒷자리를 가리고 A4 용지 크기로 저장하세요. 자동 가림·300KB PDF 압축·팩스 고대비는 Android 앱(신분증 사본 키트)에서 30초 만에 끝납니다." />
+<meta property="og:title" content="무료 신분증 주민번호 가리기 · 앞뒤 A4 배치 (서버 전송 0%)" />
+<meta property="og:description" content="브라우저 내 100% 처리로 안전하게 가리고 A4 사본으로 저장하세요." />
+<style>
+  :root { --blue:#2563EB; --dark:#0F172A; --green:#059669; --green-bg:#ECFDF5; --bg:#F8FAFC; --border:#E2E8F0; }
+  * { box-sizing:border-box; font-family:'Pretendard','Malgun Gothic',sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--dark); line-height:1.6; }
+  .hero { background:linear-gradient(135deg,#0F172A 0%,#1E3A8A 100%); color:#fff; padding:28px 20px; text-align:center; }
+  .hero-badge { display:inline-block; background:var(--green); padding:4px 12px; border-radius:999px; font-size:12px; font-weight:700; margin-bottom:10px; }
+  .hero h1 { margin:0 0 8px; font-size:24px; }
+  .hero p { margin:0 auto 16px; max-width:640px; font-size:14px; color:#CBD5E1; }
+  .cta-btn { display:inline-block; background:#fff; color:var(--blue); font-weight:800; padding:11px 20px; border-radius:10px; text-decoration:none; font-size:14px; }
+  .wrap { max-width:860px; margin:24px auto; padding:0 16px; display:grid; gap:18px; }
+  .card { background:#fff; border:1px solid var(--border); border-radius:14px; padding:18px; }
+  .card h2 { margin:0 0 10px; font-size:17px; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+  input[type="text"], input[type="file"] { padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; }
+  button { padding:9px 14px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700; cursor:pointer; font-size:13px; }
+  button.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+  canvas { width:100%; max-width:560px; border:1px dashed #94A3B8; border-radius:10px; background:#F1F5F9; touch-action:none; display:block; margin:0 auto; }
+  .note { background:var(--green-bg); color:#065F46; padding:10px 14px; border-radius:10px; font-size:12.5px; font-weight:600; }
+  footer { text-align:center; padding:24px 16px; font-size:12.5px; color:#64748B; }
+  footer a { color:var(--blue); text-decoration:none; }
+</style>
+</head>
+<body>
+  <header class="hero">
+    <span class="hero-badge">🔒 서버 전송 없음 · 100% 브라우저 내 처리</span>
+    <h1>무료 신분증 주민번호 가리기 · A4 사본 만들기</h1>
+    <p>업로드한 사진은 외부 서버로 전송되지 않고 내 기기 브라우저 메모리에서만 처리됩니다.<br/>카메라 촬영·한글 OCR 자동 가림·300KB PDF 압축·팩스 고대비 변환은 Android 앱에서 30초 만에 끝납니다.</p>
+    <a class="cta-btn" href="https://play.google.com/store/apps/details?id=com.docscankit.app" target="_blank" rel="noopener">📱 Google Play에서 '신분증 사본 키트' 앱 받기</a>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2>1. 신분증 / 서류 이미지 선택 (앞면·뒷면)</h2>
+      <div class="controls">
+        <label>앞면: <input type="file" id="frontInput" accept="image/*" /></label>
+        <label>뒷면(선택): <input type="file" id="backInput" accept="image/*" /></label>
+      </div>
+      <div class="note">사용법: 아래 캔버스 위를 마우스나 손가락으로 드래그하면 해당 영역이 검은색 픽셀로 덮어쓰기 됩니다.</div>
+    </section>
+
+    <section class="card">
+      <h2>2. 가림 영역 드래그 &amp; 제출처 워터마크</h2>
+      <div class="controls">
+        <input type="text" id="wmText" placeholder="워터마크 (예: ○○부동산 제출용 · 2026.12.22)" style="flex:1;min-width:220px;" oninput="redraw()" />
+        <button onclick="undoMask()">↩ 마지막 가림 취소</button>
+        <button class="primary" onclick="downloadA4()">⬇ A4 사본 이미지 저장</button>
+      </div>
+      <canvas id="workCanvas" width="794" height="1123"></canvas>
+    </section>
+
+    <section class="card" style="text-align:center;">
+      <h2>폰에서 매번 사진 찍고 올리기 번거로우신가요?</h2>
+      <p style="font-size:14px;color:#475569;margin:0 0 14px;">Android 전용 <strong>신분증 사본 키트</strong> 앱은 인터넷 권한 0개로 비행기 모드에서도 작동하며,<br/>촬영 즉시 주민번호 뒷자리 자동 가림 · 300KB/1MB PDF 압축 · 팩스용 흑백 보정 · 서류 묶음을 지원합니다.</p>
+      <a class="cta-btn" style="background:var(--blue);color:#fff;" href="https://play.google.com/store/apps/details?id=com.docscankit.app" target="_blank" rel="noopener">앱으로 30초 만에 끝내기 →</a>
+    </section>
+  </main>
+
+  <footer>
+    © 2026 DocScanKit (신분증 사본 키트) · <a href="privacy.html">개인정보처리방침</a> · <a href="https://github.com/jshuh/DocScanKit" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+
+<script>
+const canvas = document.getElementById('workCanvas');
+const ctx = canvas.getContext('2d');
+let frontImg = null, backImg = null;
+const masks = [];
+let drag = null;
+
+function loadImg(file, cb) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = e => {
+    const img = new Image();
+    img.onload = () => cb(img);
+    img.src = e.target.result;
+  };
+  r.readAsDataURL(file);
+}
+document.getElementById('frontInput').addEventListener('change', e => loadImg(e.target.files[0], img => { frontImg = img; redraw(); }));
+document.getElementById('backInput').addEventListener('change', e => loadImg(e.target.files[0], img => { backImg = img; redraw(); }));
+
+function drawSlot(img, x, y, w, h) {
+  if (!img) return;
+  const ratio = Math.min(w / img.width, h / img.height);
+  const dw = img.width * ratio, dh = img.height * ratio;
+  ctx.drawImage(img, x + (w - dw)/2, y + (h - dh)/2, dw, dh);
+}
+
+function redraw() {
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (!frontImg && !backImg) {
+    ctx.fillStyle = '#64748B';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('위에서 신분증 앞면/뒷면 이미지를 선택하세요', canvas.width/2, canvas.height/2);
+    return;
+  }
+
+  // A4 기준 신분증 앞·뒤 배치
+  const cardW = 360, cardH = 227;
+  const left = (canvas.width - cardW) / 2;
+  if (frontImg) drawSlot(frontImg, left, 240, cardW, cardH);
+  if (backImg) drawSlot(backImg, left, 540, cardW, cardH);
+
+  // 영구 픽셀 가림 박스
+  ctx.fillStyle = '#111827';
+  for (const m of masks) ctx.fillRect(m.x, m.y, m.w, m.h);
+  if (drag) {
+    ctx.fillStyle = 'rgba(17,24,39,0.75)';
+    ctx.fillRect(drag.x, drag.y, drag.w, drag.h);
+  }
+
+  const wm = document.getElementById('wmText').value.trim();
+  if (wm) {
+    ctx.save();
+    ctx.translate(canvas.width/2, canvas.height/2);
+    ctx.rotate(-0.4);
+    ctx.fillStyle = 'rgba(30,64,175,0.28)';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(wm, 0, 0);
+    ctx.restore();
+  }
+}
+
+function toCanvasPt(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) };
+}
+canvas.addEventListener('pointerdown', e => {
+  const p = toCanvasPt(e);
+  drag = { sx: p.x, sy: p.y, x: p.x, y: p.y, w: 0, h: 0 };
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = toCanvasPt(e);
+  drag.x = Math.min(drag.sx, p.x);
+  drag.y = Math.min(drag.sy, p.y);
+  drag.w = Math.abs(p.x - drag.sx);
+  drag.h = Math.abs(p.y - drag.sy);
+  redraw();
+});
+window.addEventListener('pointerup', () => {
+  if (drag && drag.w > 8 && drag.h > 8) masks.push({ x: drag.x, y: drag.y, w: drag.w, h: drag.h });
+  drag = null;
+  redraw();
+});
+function undoMask() { masks.pop(); redraw(); }
+function downloadA4() {
+  const a = document.createElement('a');
+  a.download = 'docscankit_a4_masked.jpg';
+  a.href = canvas.toDataURL('image/jpeg', 0.92);
+  a.click();
+}
+redraw();
+</script>
+</body>
+</html>
