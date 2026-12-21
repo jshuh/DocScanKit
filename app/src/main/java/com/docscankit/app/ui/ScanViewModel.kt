@@ -69,6 +69,8 @@ data class ScanUiState(
     val colorMode: ExportColorMode = ExportColorMode.COLOR,
     val selectedPreset: SubmissionPreset = SubmissionPreset.NONE,
     val signature: SignatureConfig = SignatureConfig(),
+    val a4PreviewBitmap: Bitmap? = null,
+    val showWipeAfterSharePrompt: Boolean = false,
     val exportResult: ExportResult? = null,
     val freeRemaining: Int = TrialPrefs.FREE_EXPORT_LIMIT,
     val isLifetimeUnlocked: Boolean = false,
@@ -156,6 +158,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         val currentState = _uiState.value
         if (currentState.isDetecting || currentState.isExporting) return
         _uiState.update { it.copy(step = step, selectedMaskId = null) }
+        if (step == ScanStep.EXPORT_PREPARE) {
+            refreshA4Preview()
+        }
     }
 
     fun setActiveSide(side: CardSide) {
@@ -380,10 +385,12 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateWatermark(transform: (WatermarkConfig) -> WatermarkConfig) {
         _uiState.update { it.copy(watermark = transform(it.watermark)) }
+        if (_uiState.value.step == ScanStep.EXPORT_PREPARE) refreshA4Preview()
     }
 
     fun updateSignature(transform: (SignatureConfig) -> SignatureConfig) {
         _uiState.update { it.copy(signature = transform(it.signature)) }
+        if (_uiState.value.step == ScanStep.EXPORT_PREPARE) refreshA4Preview()
     }
 
     fun onPdfUriReceived(uri: Uri) {
@@ -471,6 +478,39 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setColorMode(mode: ExportColorMode) {
         _uiState.update { it.copy(colorMode = mode) }
+        if (_uiState.value.step == ScanStep.EXPORT_PREPARE) refreshA4Preview()
+    }
+
+    fun refreshA4Preview() {
+        val state = _uiState.value
+        val sides = buildList {
+            state.frontCard?.let { add(it) }
+            state.backCard?.let { add(it) }
+        }
+        if (sides.isEmpty()) return
+        viewModelScope.launch {
+            val preview = withContext(Dispatchers.Default) {
+                A4PdfAndCompressor.renderPreviewBitmap(
+                    sides = sides,
+                    watermark = state.watermark,
+                    signature = state.signature,
+                    cardType = state.cardType,
+                    colorMode = state.colorMode,
+                    renderScale = 1.0f
+                )
+            }
+            _uiState.update { it.copy(a4PreviewBitmap = preview) }
+        }
+    }
+
+    fun onShareReturned() {
+        if (_uiState.value.frontCard != null) {
+            _uiState.update { it.copy(showWipeAfterSharePrompt = true) }
+        }
+    }
+
+    fun dismissWipeAfterSharePrompt() {
+        _uiState.update { it.copy(showWipeAfterSharePrompt = false) }
     }
 
     fun applyPreset(preset: SubmissionPreset) {

@@ -140,6 +140,7 @@ fun DocScanKitRootScreen(
     onExportAndShare: () -> Unit,
     onExportAndSendFax: () -> Unit,
     onWipeCache: () -> Unit,
+    onDismissWipePrompt: () -> Unit,
     onLaunchBilling: () -> Unit,
     onDismissPaywall: () -> Unit,
     onClearStatus: () -> Unit
@@ -273,6 +274,36 @@ fun DocScanKitRootScreen(
             billingMessage = state.billingMessage,
             onPurchase = onLaunchBilling,
             onDismiss = onDismissPaywall
+        )
+    }
+
+    if (state.showWipeAfterSharePrompt) {
+        AlertDialog(
+            onDismissRequest = onDismissWipePrompt,
+            title = { Text("전송 완료 · 원본 즉시 삭제", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "공유가 끝났습니다. 기기 임시 폴더에 남아 있는 신분증 원본과 내보내기 파일을 지금 바로 파기할까요?",
+                    fontSize = 13.sp,
+                    color = TextSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDismissWipePrompt()
+                        onWipeCache()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TrustGreen)
+                ) {
+                    Text("지금 바로 파기")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissWipePrompt) {
+                    Text("계속 보관")
+                }
+            }
         )
     }
 }
@@ -1000,28 +1031,39 @@ private fun ExportPrepareScreen(
                     Spacer(Modifier.height(10.dp))
                     Box(
                         modifier = Modifier
-                            .width(150.dp)
+                            .width(170.dp)
                             .aspectRatio(595f / 842f)
                             .background(Color.White)
-                            .clip(RoundedCornerShape(4.dp))
+                            .border(1.dp, BorderGray, RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(4.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawRect(color = Color(0xFFCBD5E1), style = Stroke(width = 2f))
-                            val cardW = size.width * (85.6f / 210f)
-                            val cardH = size.height * (54f / 297f)
-                            val left = (size.width - cardW) / 2f
-                            val hasBack = state.backCard != null
-                            val gap = size.height * 0.04f
-                            val totalH = if (hasBack) cardH * 2 + gap else cardH
-                            val top1 = (size.height - totalH) / 2f
-
-                            val cardFill = if (state.colorMode == ExportColorMode.FAX_BW) Color(0xFFD1D5DB) else Color(0xFFE2E8F0)
-                            drawRect(color = cardFill, topLeft = Offset(left, top1), size = Size(cardW, cardH))
-                            drawRect(color = Color(0xFF64748B), topLeft = Offset(left, top1), size = Size(cardW, cardH), style = Stroke(width = 1.5f))
-                            if (hasBack) {
-                                val top2 = top1 + cardH + gap
-                                drawRect(color = cardFill, topLeft = Offset(left, top2), size = Size(cardW, cardH))
-                                drawRect(color = Color(0xFF64748B), topLeft = Offset(left, top2), size = Size(cardW, cardH), style = Stroke(width = 1.5f))
+                        val previewBmp = state.a4PreviewBitmap
+                        if (previewBmp != null) {
+                            Image(
+                                bitmap = previewBmp.asImageBitmap(),
+                                contentDescription = "A4 라이브 미리보기",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawRect(color = Color(0xFFCBD5E1), style = Stroke(width = 2f))
+                                val cardW = size.width * (85.6f / 210f)
+                                val cardH = size.height * (54f / 297f)
+                                val left = (size.width - cardW) / 2f
+                                val hasBack = state.backCard != null
+                                val gap = size.height * 0.04f
+                                val totalH = if (hasBack) cardH * 2 + gap else cardH
+                                val top1 = (size.height - totalH) / 2f
+                                val cardFill = if (state.colorMode == ExportColorMode.FAX_BW) Color(0xFFD1D5DB) else Color(0xFFE2E8F0)
+                                drawRect(color = cardFill, topLeft = Offset(left, top1), size = Size(cardW, cardH))
+                                drawRect(color = Color(0xFF64748B), topLeft = Offset(left, top1), size = Size(cardW, cardH), style = Stroke(width = 1.5f))
+                                if (hasBack) {
+                                    val top2 = top1 + cardH + gap
+                                    drawRect(color = cardFill, topLeft = Offset(left, top2), size = Size(cardW, cardH))
+                                    drawRect(color = Color(0xFF64748B), topLeft = Offset(left, top2), size = Size(cardW, cardH), style = Stroke(width = 1.5f))
+                                }
                             }
                         }
                     }

@@ -63,6 +63,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val shareLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        viewModel.onShareReturned()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -107,6 +113,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onWipeCache = viewModel::wipeTemporaryCache,
+                    onDismissWipePrompt = viewModel::dismissWipeAfterSharePrompt,
                     onLaunchBilling = { viewModel.billingManager.launchPurchaseFlow(this) },
                     onDismissPaywall = viewModel::dismissPaywall,
                     onClearStatus = viewModel::clearStatusMessage
@@ -157,7 +164,7 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(shareIntent, "가려진 신분증 사본 보내기"))
+        shareLauncher.launch(Intent.createChooser(shareIntent, "가려진 신분증 사본 보내기"))
     }
 
     /**
@@ -187,9 +194,9 @@ class MainActivity : ComponentActivity() {
         }
         if (installedFaxPkg != null) {
             baseIntent.setPackage(installedFaxPkg)
-            startActivity(baseIntent)
+            shareLauncher.launch(baseIntent)
         } else {
-            startActivity(Intent.createChooser(baseIntent, "팩스를 보낼 앱(모바일 팩스 등)을 선택하세요"))
+            shareLauncher.launch(Intent.createChooser(baseIntent, "팩스를 보낼 앱(모바일 팩스 등)을 선택하세요"))
         }
     }
 }

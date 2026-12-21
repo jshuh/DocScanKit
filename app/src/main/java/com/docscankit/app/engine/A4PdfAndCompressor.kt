@@ -136,6 +136,39 @@ object A4PdfAndCompressor {
         )
     }
 
+    /**
+     * 3단계 화면에서 실제 가림·팩스 보정·워터마크·도장 결과를 즉시 확인할 수 있는 A4 미리보기 비트맵 생성.
+     */
+    fun renderPreviewBitmap(
+        sides: List<CapturedCardSide>,
+        watermark: WatermarkConfig,
+        signature: SignatureConfig,
+        cardType: IdCardType,
+        colorMode: ExportColorMode,
+        renderScale: Float = 1.0f
+    ): Bitmap {
+        val redactedBitmaps = sides.map { side ->
+            val redacted = PixelRedactor.applyPermanentRedaction(side.bitmap, side.masks)
+            val processed = if (colorMode == ExportColorMode.FAX_BW) {
+                PixelRedactor.toFaxHighContrastBw(redacted).also { redacted.recycle() }
+            } else {
+                redacted
+            }
+            side.side to processed
+        }
+        val pageW = (A4_WIDTH_PT * renderScale).roundToInt()
+        val pageH = (A4_HEIGHT_PT * renderScale).roundToInt()
+        val a4Bitmap = Bitmap.createBitmap(pageW, pageH, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(a4Bitmap)
+            canvas.drawColor(Color.WHITE)
+            drawA4Content(canvas, redactedBitmaps, watermark, signature, cardType, renderScale)
+        } finally {
+            redactedBitmaps.forEach { it.second.recycle() }
+        }
+        return a4Bitmap
+    }
+
     private fun renderA4Bytes(
         redactedSides: List<Pair<com.docscankit.app.model.CardSide, Bitmap>>,
         watermark: WatermarkConfig,
