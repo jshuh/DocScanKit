@@ -93,8 +93,12 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private var activeDetectionJob: Job? = null
     private var activeExportJob: Job? = null
     private val maskingEngine = IdMaskingEngine()
-    val billingManager: BillingManager = BillingManager(application) {
-        trialPrefs.setLifetimeUnlocked(true)
+    val billingManager: BillingManager = BillingManager(application) { unlocked ->
+        trialPrefs.setLifetimeUnlocked(unlocked)
+        if (!unlocked) {
+            _uiState.update { it.copy(isLifetimeUnlocked = false) }
+            return@BillingManager
+        }
         billingManager.clearMessage()
         _uiState.update {
             it.copy(
@@ -115,7 +119,6 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
 
     init {
-        billingManager.startConnection()
         preinstallScannerModule()
         viewModelScope.launch {
             billingManager.billingMessage.collect { message ->

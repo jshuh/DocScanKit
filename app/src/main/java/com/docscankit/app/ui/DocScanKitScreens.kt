@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -322,7 +323,7 @@ private fun TopHeaderBar(
     onSelectStep: (ScanStep) -> Unit,
     onWipeCache: () -> Unit
 ) {
-    Surface(color = CardWhite, shadowElevation = 3.dp) {
+    Surface(modifier = Modifier.statusBarsPadding(), color = CardWhite, shadowElevation = 3.dp) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -659,7 +660,7 @@ private fun CaptureScreen(
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "비행기 모드에서도 100% 작동 · 서버 전송 없음 · 화면 캡처 차단",
+                            text = "문서는 기기에서 처리 · 화면 캡처 차단",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
                             color = TrustGreen
@@ -669,6 +670,15 @@ private fun CaptureScreen(
                             fontSize = 11.5.sp,
                             color = Color(0xFF065F46)
                         )
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        androidx.compose.material3.TextButton(onClick = {
+                            val url = android.net.Uri.parse("https://jshuh.github.io/DocScanKit/privacy.html")
+                            try {
+                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url))
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                android.widget.Toast.makeText(context, url.toString(), android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }) { Text("개인정보처리방침") }
                     }
                 }
             }
@@ -1353,7 +1363,7 @@ private fun PaywallDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("무료 1회 체험을 완료하셨습니다.")
                 Text(
-                    text = "• 비행기 모드에서도 100% 작동 (인터넷 권한 0개)\n• 구독 함정·자동 결제·광고 없음\n• $priceDisplay 한 번 결제로 평생 무제한 사용",
+                    text = "• 문서 처리는 기기에서 진행됩니다.\n• 결제와 구매 복원에는 인터넷 연결이 필요합니다.\n• $priceDisplay 한 번 결제로 평생 무제한 내보내기",
                     fontSize = 13.sp,
                     color = TextSecondary
                 )

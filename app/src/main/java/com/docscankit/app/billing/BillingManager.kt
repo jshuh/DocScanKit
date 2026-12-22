@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class BillingManager(
     context: Context,
-    private val onUnlocked: () -> Unit
+    private val onEntitlementChanged: (Boolean) -> Unit
 ) : PurchasesUpdatedListener {
 
     companion object {
@@ -92,7 +92,15 @@ class BillingManager(
             .build()
         billingClient.queryPurchasesAsync(purchaseParams) { result, purchases ->
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                handlePurchases(purchases)
+                // Only a successful full inventory can invalidate cached access.
+                if (purchases.none {
+                        PRODUCT_LIFETIME_UNLOCK in it.products &&
+                            it.purchaseState == Purchase.PurchaseState.PURCHASED
+                    }) {
+                    onEntitlementChanged(false)
+                } else {
+                    handlePurchases(purchases)
+                }
             }
         }
     }
@@ -113,7 +121,12 @@ class BillingManager(
             .setProductDetailsParamsList(listOf(productParams))
             .build()
 
-        billingClient.launchBillingFlow(activity, flowParams)
+        val result = billingClient.launchBillingFlow(activity, flowParams)
+        when (result.responseCode) {
+            BillingClient.BillingResponseCode.OK -> Unit
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> queryProductAndPurchases()
+            else -> _billingMessage.value = "결제창을 열 수 없습니다. 잠시 후 다시 시도해 주세요."
+        }
     }
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
@@ -141,11 +154,13 @@ class BillingManager(
                         .build()
                     billingClient.acknowledgePurchase(ackParams) { ackResult ->
                         if (ackResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                            onUnlocked()
+                            onEntitlementChanged(true)
+                        } else {
+                            _billingMessage.value = "구매 확인이 지연되고 있습니다. 연결 후 앱을 다시 열어 주세요."
                         }
                     }
                 } else {
-                    onUnlocked()
+                    onEntitlementChanged(true)
                 }
             }
         }

@@ -32,9 +32,6 @@ android {
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
-            } else {
-                // keystore.properties 생성 전 로컬 검증 빌드용 임시 서명
-                initWith(getByName("debug"))
             }
         }
     }

@@ -3,7 +3,7 @@ package com.docscankit.app.data
 import android.content.Context
 
 /**
- * 무료 3회 내보내기 제한 및 평생 이용권 잠금 해제 상태를 기기 내에 저장한다.
+ * 무료 내보내기 사용 횟수 및 평생 이용권 잠금 해제 상태를 기기 내에 저장한다.
  */
 class TrialPrefs(context: Context) {
 
