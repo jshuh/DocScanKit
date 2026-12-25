@@ -145,6 +145,7 @@ fun DocScanKitRootScreen(
     onAddBundlePages: () -> Unit,
     onConfirmConflict: () -> Unit,
     onDismissWipePrompt: () -> Unit,
+    onShareAppLink: () -> Unit,
     onLaunchBilling: () -> Unit,
     onDismissPaywall: () -> Unit,
     onClearStatus: () -> Unit
@@ -307,8 +308,13 @@ fun DocScanKitRootScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismissWipePrompt) {
-                    Text("계속 보관")
+                Row {
+                    TextButton(onClick = onShareAppLink) {
+                        Text("지인 추천")
+                    }
+                    TextButton(onClick = onDismissWipePrompt) {
+                        Text("계속 보관")
+                    }
                 }
             }
         )
@@ -1047,7 +1053,14 @@ private fun ExportPrepareScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("A4 실제 크기 배치 미리보기 (85.6 × 54 mm)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PrimaryDark)
-                    Spacer(Modifier.height(10.dp))
+                    var showRawCompare by remember { mutableStateOf(false) }
+                    Spacer(Modifier.height(6.dp))
+                    FilterChip(
+                        selected = showRawCompare,
+                        onClick = { showRawCompare = !showRawCompare },
+                        label = { Text(if (showRawCompare) "🔍 원본 사진 보는 중 (탭하여 결과 복귀)" else "🔍 가림·보정 전/후 비교하기", fontSize = 11.5.sp) }
+                    )
+                    Spacer(Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
                             .width(170.dp)
@@ -1057,7 +1070,7 @@ private fun ExportPrepareScreen(
                             .clip(RoundedCornerShape(4.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        val previewBmp = state.a4PreviewBitmap
+                        val previewBmp = if (showRawCompare) state.frontCard?.bitmap else state.a4PreviewBitmap
                         if (previewBmp != null) {
                             Image(
                                 bitmap = previewBmp.asImageBitmap(),
@@ -1361,10 +1374,23 @@ private fun PaywallDialog(
         title = { Text("평생 이용권 안내", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("무료 1회 체험을 완료하셨습니다.")
+                Text("무료 1회 체험을 완료하셨습니다.", fontWeight = FontWeight.SemiBold)
+                Surface(
+                    color = PrimaryBlueSoft,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, PrimaryBlue.copy(alpha = 0.25f))
+                ) {
+                    Text(
+                        text = "타사 스캔 앱 연간 구독 ₩49,000~80,000 대비\n단 한 번 $priceDisplay 결제로 평생 무제한!",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryBlueDark,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
                 Text(
-                    text = "• 문서 처리는 기기에서 진행됩니다.\n• 결제와 구매 복원에는 인터넷 연결이 필요합니다.\n• $priceDisplay 한 번 결제로 평생 무제한 내보내기",
-                    fontSize = 13.sp,
+                    text = "• 문서 처리는 기기에서 진행됩니다.\n• 결제와 구매 복원에는 인터넷 연결이 필요합니다.\n• 구독·자동 갱신·광고 없음",
+                    fontSize = 12.5.sp,
                     color = TextSecondary
                 )
                 if (billingMessage != null) {

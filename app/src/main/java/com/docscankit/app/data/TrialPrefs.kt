@@ -13,7 +13,21 @@ class TrialPrefs(context: Context) {
         private const val PREFS_NAME = "docscankit_trial_prefs"
         private const val KEY_EXPORTS_USED = "exports_used"
         private const val KEY_LIFETIME_UNLOCKED = "lifetime_unlocked"
+        private const val KEY_LAST_STAMP_NAME = "last_stamp_name"
+        private const val KEY_LAST_RECIPIENT = "last_recipient"
         const val FREE_EXPORT_LIMIT = 1
+    }
+
+    fun getLastStampName(): String = prefs.getString(KEY_LAST_STAMP_NAME, "") ?: ""
+
+    fun saveLastStampName(name: String) {
+        prefs.edit().putString(KEY_LAST_STAMP_NAME, name.take(3)).apply()
+    }
+
+    fun getLastRecipient(): String = prefs.getString(KEY_LAST_RECIPIENT, "") ?: ""
+
+    fun saveLastRecipient(recipient: String) {
+        prefs.edit().putString(KEY_LAST_RECIPIENT, recipient.take(30)).apply()
     }
 
     fun getExportsUsed(): Int = prefs.getInt(KEY_EXPORTS_USED, 0)

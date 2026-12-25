@@ -113,7 +113,17 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(
         ScanUiState(
             freeRemaining = trialPrefs.getFreeRemaining(),
-            isLifetimeUnlocked = trialPrefs.isLifetimeUnlocked()
+            isLifetimeUnlocked = trialPrefs.isLifetimeUnlocked(),
+            watermark = WatermarkConfig(
+                enabled = true,
+                recipient = trialPrefs.getLastRecipient(),
+                purpose = "본인 확인 제출용",
+                dateText = SimpleDateFormat("yyyy.M.d", Locale.KOREA).format(Date())
+            ),
+            signature = SignatureConfig(
+                enabled = trialPrefs.getLastStampName().isNotBlank(),
+                stampName = trialPrefs.getLastStampName()
+            )
         )
     )
     val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
@@ -394,12 +404,20 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateWatermark(transform: (WatermarkConfig) -> WatermarkConfig) {
-        _uiState.update { it.copy(watermark = transform(it.watermark)) }
+        _uiState.update {
+            val updated = transform(it.watermark)
+            trialPrefs.saveLastRecipient(updated.recipient)
+            it.copy(watermark = updated)
+        }
         if (_uiState.value.step == ScanStep.EXPORT_PREPARE) refreshA4Preview()
     }
 
     fun updateSignature(transform: (SignatureConfig) -> SignatureConfig) {
-        _uiState.update { it.copy(signature = transform(it.signature)) }
+        _uiState.update {
+            val updated = transform(it.signature)
+            trialPrefs.saveLastStampName(updated.stampName)
+            it.copy(signature = updated)
+        }
         if (_uiState.value.step == ScanStep.EXPORT_PREPARE) refreshA4Preview()
     }
 

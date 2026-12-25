@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onConfirmConflict = viewModel::confirmConflict,
                     onDismissWipePrompt = viewModel::dismissWipeAfterSharePrompt,
+                    onShareAppLink = ::shareAppRecommendation,
                     onLaunchBilling = { viewModel.billingManager.launchPurchaseFlow(this) },
                     onDismissPaywall = viewModel::dismissPaywall,
                     onClearStatus = viewModel::clearStatusMessage
@@ -242,5 +243,14 @@ class MainActivity : ComponentActivity() {
         } else {
             viewModel.onScanUrisReceived(uris.take(2), null)
         }
+    }
+
+    private fun shareAppRecommendation() {
+        val text = "인터넷 권한 0개로 서버 전송 없이 신분증 주민번호 가리고 A4 PDF·팩스로 보내는 앱 추천합니다!\nhttps://jshuh.github.io/DocScanKit/"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(intent, "신분증 사본 키트 추천하기"))
     }
 }
